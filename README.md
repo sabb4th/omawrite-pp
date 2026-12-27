@@ -4,12 +4,14 @@
 
 Editor Markdown para o Omarchy, baseado no [Omawrite](https://github.com/omacom/omawrite/tree/f4e8f013ce8146ef0688573aef0f6ea3f272ad9b). O executável, o identificador de janela, as preferências e os rascunhos usam o nome `omawrite-pp`. É possível manter os dois aplicativos instalados. O lançador usa o ícone Papercraft do Omawrite fornecido pelo tema do Omarchy.
 
+[Próximas fases e critérios de conclusão](PROXIMAS-FASES.md) · [Guia de uso](docs/fase-3.md) · [Releases](https://github.com/sabb4th/omawrite-pp/releases)
+
 ## Instalar no Omarchy ou Arch Linux
 
-Baixe o pacote para x86_64 e o arquivo `SHA256SUMS` na [release v0.1.0](https://github.com/sabb4th/omawrite-pp/releases/tag/v0.1.0). No diretório dos downloads, confira a soma e instale o pacote.
+Baixe o pacote para x86_64 e o arquivo `SHA256SUMS` na [release v0.1.1](https://github.com/sabb4th/omawrite-pp/releases/tag/v0.1.1). No diretório dos downloads, confira a soma e instale o pacote.
 
 ```sh
-sha256sum -c SHA256SUMS --ignore-missing && sudo pacman -U ./omawrite-pp-0.1.0-1-x86_64.pkg.tar.zst
+sha256sum -c SHA256SUMS && sudo pacman -U ./omawrite-pp-0.1.1-1-x86_64.pkg.tar.zst
 ```
 
 Abra **Omawrite++** com Super + Espaço ou execute `omawrite-pp`. Use Ctrl+R para abrir a prévia. Caso já tenha compilado o aplicativo em `~/.local`, confira com `command -v omawrite-pp` qual versão tem prioridade. O pacote instala o executável em `/usr/bin`.
