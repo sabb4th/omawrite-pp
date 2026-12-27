@@ -1213,7 +1213,11 @@ ApplicationWindow {
                     const anchor = !win.typewriter && screenY >= 0 && screenY <= height
                         ? screenY : height / 2;
                     const y = base + direction * step + anchor - editor.y;
-                    const target = y < 0 ? 0 : y >= implicitHeight ? length : positionAt(rect.x, y);
+                    // PageDown snaps to a line. On the way back, its rounding
+                    // and the hanging heading's different x can land after "# ".
+                    // Compare the projected caret top with the first line.
+                    const atStart = direction < 0 && y - rect.height / 2 < positionToRectangle(0).height;
+                    const target = atStart || y < 0 ? 0 : y >= implicitHeight ? length : positionAt(rect.x, y);
 
                     editorFlick.cancelFlick();
                     editorFlick.reading = false;

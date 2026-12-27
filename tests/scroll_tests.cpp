@@ -81,7 +81,19 @@ private slots:
         QVERIFY2(messages.isEmpty(), qPrintable(messages));
     }
 
+    void pageAndSelection_data() {
+        QTest::addColumn<int>("windowHeight");
+        // Vary the landing line. An empty line has a different leading
+        // edge than the hanging marker on the first heading.
+        QTest::newRow("regular") << 720;
+        QTest::newRow("short") << 706;
+        QTest::newRow("tall") << 738;
+    }
+
     void pageAndSelection() {
+        QFETCH(int, windowHeight);
+        window->resize(1080, windowHeight);
+        QTRY_COMPARE(viewport->height(), windowHeight - 2 * window->property("footerHeight").toInt());
         const double y = caret();
         QTest::keyClick(window, Qt::Key_PageDown, Qt::ShiftModifier);
         const double immediate = offset();
