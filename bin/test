@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+
+# Arguments go to ctest, so `bin/test -V` shows every Qt test function as it runs.
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+"$root/bin/build"
+QT_QPA_PLATFORM=offscreen nice -n 15 ctest --parallel 1 --test-dir "$root/build" --output-on-failure --no-tests=error "$@"

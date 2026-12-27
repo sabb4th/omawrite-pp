@@ -1,0 +1,52 @@
+* { box-sizing: border-box }
+html { overflow-anchor: none; scrollbar-width: thin; scrollbar-color: color-mix(in srgb,var(--ink) 24%, transparent) transparent }
+body { margin: 0; background: var(--paper); color: var(--ink); font: var(--size,17px)/1.7 sans-serif }
+main { max-width: 45em; margin: auto; padding: clamp(26px, 6vh, 72px) clamp(20px, 6vw, 68px) 20vh; overflow-wrap: anywhere }
+#paper > section { display: flow-root }
+#paper > section:not(:first-child) > :is(h1,h2,h3) { padding-top: .4em }
+h1,h2,h3,h4,h5,h6 { line-height: 1.24; letter-spacing: -.025em; margin: 0 0 .7em; text-wrap: balance }
+h1 { font-size: 1.98em }
+h2 { font-size: 1.55em }
+h3 { font-size: 1.25em }
+p,ol,ul,blockquote,pre,table { margin: 0 0 1.18em }
+ol,ul { padding-inline-start: 1.5em }
+li > :last-child,blockquote > :last-child { margin-bottom: 0 }
+li.task { list-style: none; position:relative }
+li.task::before { content:''; position:absolute; inset-inline-start:-1.35em; top:.43em; width:.72em; height:.72em; border:1.4px solid var(--accent); border-radius:.18em }
+li.done::before { background:var(--accent) }
+li.done::after { content:''; position:absolute; inset-inline-start:-1.08em; top:.54em; width:.22em; height:.41em; border:solid var(--paper); border-width:0 1.5px 1.5px 0; transform:rotate(45deg) }
+blockquote { border-inline-start: .17em solid var(--accent); padding-inline-start: 1em; opacity:.82 }
+a,.wiki { color: var(--accent); text-underline-offset: .18em }
+a { cursor: text }
+img { max-width: 100%; max-height: 100vh; height:auto; vertical-align: middle; border-radius: 4px }
+.missing { opacity:.65 }
+table { display:block; overflow-x:auto; border-collapse:collapse; font-size:.93em }
+th,td { padding:.4em .8em; border:1px solid var(--line) }
+th,tr:nth-child(even) { background:var(--wash) }
+hr { border:0; border-top:1px solid var(--line); margin:1em 0 2em }
+code, pre { font-family:"IBM Plex Mono",monospace; background:var(--wash); border-radius:4px; font-size:.91em }
+code { padding:.12em .3em }
+pre { overflow:auto; padding:1.05em; line-height:1.55; tab-size:4 }
+pre code { background:none; font-size:1em; padding:0 }
+mark { color:inherit; background:color-mix(in srgb,var(--accent) 24%,transparent) }
+.math.display,.katex-display { display:block; overflow:auto hidden }
+.tok-keyword { color:var(--accent); font-weight:600 }
+.tok-comment { opacity:.58; font-style:italic }
+.tok-type { color:color-mix(in srgb,var(--accent) 64%,var(--ink)) }
+.tok-string { color:color-mix(in srgb,#239b73 68%,var(--ink)) }
+.tok-literal { color:color-mix(in srgb,#d57935 72%,var(--ink)) }
+body { --line: color-mix(in srgb,var(--ink) 18%,transparent); --wash:color-mix(in srgb,var(--ink) 6%,transparent) }
+body[data-face=Mono] { font-family:"IBM Plex Mono",monospace; line-height:1.75 }
+body[data-face=Mono] h1 { font-size:1.62em }
+body[data-face=Duo] { font-family:"IBM Plex Mono",monospace; letter-spacing:-.055em; word-spacing:-.08em }
+body[data-face=Duo] :is(h1,h2,h3) { font-family:sans-serif; letter-spacing:-.03em }
+body[data-face=Quattro] { font-family:"IBM Plex Sans","Noto Sans",sans-serif; font-kerning:normal; letter-spacing:.008em }
+body[data-face=Sans] { font-family:system-ui,sans-serif; line-height:1.6 }
+body[data-face=Serif] { font-family:"Noto Serif",Georgia,serif; line-height:1.76 }
+body[data-face=Serif] h1 { font-weight:500; font-size:2.24em }
+body[data-face=GitHub] { font: var(--size)/1.5 system-ui,sans-serif }
+body[data-face=GitHub] main { max-width: 64em }
+body[data-face=GitHub] :is(h1,h2) { padding-bottom:.26em; border-bottom:1px solid var(--line) }
+body[data-face=GitHub] blockquote { border-color:var(--line) }
+.alert { background:var(--wash); padding:1em; margin-bottom:1.2em; border-inline-start:3px solid var(--accent) }
+.alert > :last-child { margin-bottom:0 }
