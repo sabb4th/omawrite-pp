@@ -371,6 +371,7 @@ void Backend::attachDocument(QObject *textDocument) {
     m_document = quickDocument->textDocument();
     m_edits.attach(m_document);
     m_lastDocumentText = currentDocumentText();
+    m_pendingChanges = 0;
     connect(m_document->documentLayout(), &QAbstractTextDocumentLayout::update,
             this, &Backend::layoutChanged, Qt::UniqueConnection);
     connect(m_document->documentLayout(), &QAbstractTextDocumentLayout::updateBlock,
@@ -384,9 +385,11 @@ void Backend::attachDocument(QObject *textDocument) {
     m_highlighter->setCaret(m_caretPosition);
 
     connect(m_document, &QTextDocument::contentsChange, this,
-            [this](int position, int, int charsAdded) {
+            [this](int position, int removed, int charsAdded) {
                 if (m_formattingTypography || m_loading)
                     return;
+                ++m_pendingChanges;
+                m_lastChangeRemoved = removed;
                 m_lastChangePos = position;
                 m_lastChangeAdded = charsAdded;
             });
@@ -632,7 +635,26 @@ bool Backend::editorTextChanged() {
     if (m_loading || m_formattingTypography)
         return false;
 
-    const QString text = currentDocumentText();
+    // QTextDocument reports UTF-16 offsets. For an ordinary edit only read
+    // the inserted range, keeping NBSP and line separators intact. A reset
+    // or several changes between notifications needs a fresh snapshot.
+    QString text;
+    const int pos = m_lastChangePos;
+    const int added = m_lastChangeAdded;
+    const int removed = m_lastChangeRemoved;
+    if (m_pendingChanges == 1 && m_document && pos >= 0 && pos + removed <= m_lastDocumentText.size()
+            && m_document->characterCount() - 1 == m_lastDocumentText.size() + added - removed) {
+        QTextCursor range(m_document);
+        range.setPosition(pos);
+        range.setPosition(pos + added, QTextCursor::KeepAnchor);
+        QString inserted = range.selectedText();
+        inserted.replace(QChar::ParagraphSeparator, QLatin1Char('\n'));
+        text = m_lastDocumentText;
+        text.replace(pos, removed, inserted);
+    } else {
+        text = currentDocumentText();
+    }
+    m_pendingChanges = 0;
     if (text == m_lastDocumentText)
         return false;
     m_lastDocumentText = text;
@@ -1016,6 +1038,7 @@ void Backend::loadDocumentText(const QString &text, const QUrl &source) {
     m_review.restore(source);
     m_document->setUndoRedoEnabled(undoEnabled);
     m_lastDocumentText = text;
+    m_pendingChanges = 0;
     m_loading = false;
     if (applySpacing)
         emit lineSpacingChanged();
@@ -1568,10 +1591,16 @@ void Backend::updateInclusions() {
             if (entry.isFile())
                 desired.append(file);
             else {
-                QDir dir = entry.absoluteDir();
-                while (!dir.exists() && dir.cdUp()) {}
-                if (dir.exists())
-                    desired.append(dir.absolutePath());
+                // cdUp() fails when an intermediate directory is missing.
+                // Walk the path lexically until we can observe its creation.
+                QString parent = entry.absolutePath();
+                while (!QFileInfo(parent).isDir()) {
+                    const QString next = QFileInfo(parent).absolutePath();
+                    if (next == parent) break;
+                    parent = next;
+                }
+                if (QFileInfo(parent).isDir())
+                    desired.append(parent);
             }
         }
         desired.removeDuplicates();

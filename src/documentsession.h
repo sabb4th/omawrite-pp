@@ -5,6 +5,7 @@
 #include "previewbuilder.h"
 #include <QFutureWatcher>
 #include <QTimer>
+#include <chrono>
 #include <memory>
 
 struct DocumentBuffer {
@@ -26,6 +27,8 @@ struct PreviewBlock {
 };
 
 struct DocumentAnalysis {
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point started, counted, classified, expanded, finished;
     quint64 revision = 0;
     int words = 0;
     int characters = 0;
@@ -35,6 +38,7 @@ struct DocumentAnalysis {
     QStringList dependencies;
     QList<PreviewPiece> page;
     bool rendered = false;
+    bool incremental = false;
 };
 
 class DocumentWorker {
@@ -44,6 +48,10 @@ private:
     ContentBlocks content;
     DocumentBuffer buffer;
     QList<PreviewBlock> previous;
+    QList<PreviewPiece> previousPage;
+    QString previousFile;
+    int words = 0;
+    int characters = 0;
 };
 
 class DocumentSession : public QObject {
@@ -61,6 +69,7 @@ private:
     void dispatch();
     QFutureWatcher<DocumentAnalysis> watcher;
     QTimer debounce;
+    QTimer previewDeadline;
     std::shared_ptr<DocumentWorker> worker = std::make_shared<DocumentWorker>();
     quint64 m_revision = 0;
     bool busy = false;

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QList>
-#include <QString>
+#include <QStringList>
 
 struct PreviewPiece {
     int start;
@@ -11,5 +11,6 @@ struct PreviewPiece {
 class PreviewBuilder {
 public:
     // Offsets are UTF-16 indices in the expanded Markdown.
-    static QList<PreviewPiece> render(const QString &expanded, const QString &filePath);
+    static QList<PreviewPiece> render(const QString &expanded, const QString &filePath,
+                                      QStringList *dependencies = nullptr);
 };

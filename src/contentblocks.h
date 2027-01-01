@@ -19,6 +19,7 @@ public:
     };
 
     Result expand(const QString &source, const QString &filePath);
+    static QString localPath(const QString &root, const QString &folder, const QString &relative);
     static QString referenceFor(const QString &filePath, const QString &targetPath);
 
 private:

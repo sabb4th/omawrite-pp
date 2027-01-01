@@ -1,8 +1,8 @@
 # Próximas fases do Omawrite++
 
-A versão de referência é a [v0.1.1](https://github.com/sabb4th/omawrite-pp/releases/tag/v0.1.1). O [guia de uso](docs/fase-3.md) descreve o que já funciona. Este roteiro mantém os números do plano original. As caixas em aberto representam trabalho proposto.
+A versão de referência é a [v0.2.0](https://github.com/sabb4th/omawrite-pp/releases/tag/v0.2.0). O [guia de uso](docs/fase-3.md) descreve o que já funciona. Este roteiro mantém os números do plano original. As caixas em aberto representam trabalho proposto.
 
-**Primeira tarefa — reproduzir o tremor de um título com a prévia aberta.** Hoje os testes cobrem a digitação de um título curto e a navegação em um documento longo separadamente. Vamos combinar os dois casos e identificar se o movimento começa no editor ou na prévia. Isso orienta a escolha entre corrigir o posicionamento do texto, a sincronização ou o custo de renderização.
+**Próxima verificação** — executar `headingInContext` com o Qt WebEngine e conferir a digitação no Wayland. O novo teste combina títulos e rolagem em notas longas. Se houver movimento, identificar se começa no editor ou na prévia antes de mudar a sincronização.
 
 | Ordem | Fase | O que já existe | Próximo resultado esperado |
 |---|---|---|---|
@@ -31,7 +31,12 @@ As posições são amostras de uma execução. A duração das suítes inclui es
 
 ### 1. Títulos, cursor e barras
 
-- [ ] Criar um caso em [preview_tests.cpp](tests/preview_tests.cpp) que envie teclas reais à janela Qt, como faz o teste de escrita. Usar `setProperty("text", ...)` apenas para preparar a nota. Numerar os parágrafos para identificar o trecho visível.
+- [x] Criar o caso `headingInContext` em [preview_tests.cpp](tests/preview_tests.cpp) com parágrafos numerados, eventos de teclado e composição de `ã`. O teste confere a posição do texto e do cursor, a rolagem e as barras em cada tecla do título e após um quadro. Verifica também se a prévia permanece visível entre revisões.
+- [x] Conferir em [writing_tests.cpp](tests/writing_tests.cpp) a mudança única de largura ao abrir e fechar a biblioteca, os atalhos durante as transições e a persistência da preferência de [animações](docs/modos.md#animações-da-interface).
+- [x] Corrigir o deslocamento horizontal de `### ` após estreitar a coluna. Em uma janela de 1.080 × 720 com divisão em 40%, a margem de 38 px ficava menor que o marcador. O editor agora reserva a largura medida de `### ` antes da digitação, até 20% da área de escrita. O caso `narrow-split` com IBM Plex Mono falhou com a margem anterior e passou com a nova.
+
+Em 31/12/2026, as notas curta e longa passaram com a prévia fechada. Uma execução adicional com o navegador simulado passou nos oito cenários de digitação. O ambiente de teste bloqueou a inicialização do Qt WebEngine. A sincronização com a página real e o comportamento no Wayland seguem pendentes.
+
 - [ ] Em uma janela de 1.080 × 720, abrir Ctrl+R, posicionar o cursor numa linha vazia perto do parágrafo 2.500 de 5.001 e esperar a prévia alcançar a edição. Digitar `# ` e `Uma manhã no cais`, apagar o marcador e reaplicá-lo. Repetir com `## ` e `### `. Comparar com a mesma edição em [uma nota curta](docs/exemplo.md) e com a prévia fechada.
 - [ ] Medir a origem do primeiro caractere do título, a posição do cursor na janela, a rolagem e a opacidade das barras logo após cada tecla e no quadro seguinte. Repetir com foco por frase, máquina de escrever e os dois modos combinados. Separar a entrada de caracteres compostos da digitação simples.
 
@@ -41,9 +46,12 @@ As posições são amostras de uma execução. A duração das suítes inclui es
 
 ### 2. Rolagem, imagens e troca de vista
 
-- [ ] Preparar uma segunda nota longa com títulos numerados, tabelas, código, parágrafos de tamanhos diferentes e uma imagem PNG local. Substituir essa imagem por outra mais alta acima da seção visível e aguardar a atualização. Registrar o identificador da seção e sua distância ao topo antes e depois.
+- [x] Testar uma nota de 100 seções numeradas com tabelas, código, parágrafos de tamanhos diferentes e um PNG em uma nota incluída. Em [writing_tests.cpp](tests/writing_tests.cpp), `inlineImageChangesRefreshOnlyThePreview` cria a pasta e a imagem, substitui o PNG de 32 por outro de 240 pixels de altura e confere a alteração de um único bloco. Depois, remove e recria o arquivo. O cursor permanece na seção 51.
+- [x] Testar a geometria de [page.js](src/preview/page.js) no motor JavaScript do Qt com [medidas simuladas](tests/preview_dom.js). Em `pageGeometry`, o bloco de índice 40 permanece 7 px acima do topo após o aumento de 208 px na imagem. Uma resposta antiga que antes reposicionava a página em 2.000 px agora preserva o gesto mais recente em 700 px. A página com 5.001 blocos alcança os dois extremos após recalcular as alturas.
+- [x] Testar em [scroll_tests.cpp](tests/scroll_tests.cpp) o percurso de até uma tela ao escolher uma seção no Sumário, a interrupção pelo touchpad simulado, a navegação sem animações e a centralização no modo máquina de escrever.
+- [ ] Conferir no WebEngine a distância da seção ao topo antes e depois da substituição da imagem. O teste de arquivos e o de geometria exercitam essas etapas separadamente.
 - [ ] Rolar a partir de cada painel até o início, o meio e o fim. Inverter a direção durante a animação, trocar da roda para o touchpad, arrastar o divisor e testar Ctrl+R, Ctrl+Shift+R e Esc. Repetir enquanto chega uma nova revisão.
-- [ ] Escrever em Mono, selecionar Serif para a prévia e voltar ao editor. Conferir a família de escrita, a seleção e o resultado de Ctrl+Z. Repetir com uma família escolhida em **Fonte**.
+- [ ] Rodar `viewChangesKeepEditorState` com o WebEngine. O teste arrasta o divisor, escolhe Serif para a prévia, alterna as vistas e confere a fonte de escrita, a seleção e Ctrl+Z. As variantes Mono e fonte personalizada passaram com o navegador simulado.
 
 **Aceite proposto.** Sem nova entrada, o movimento deve parar sem retorno ao trecho anterior. Depois de estabilizar a imagem, o mesmo parágrafo de referência deve continuar visível. As duas vistas devem alcançar os extremos sem prender o cursor. Trocar o estilo de leitura deve preservar a seleção e o histórico de escrita.
 
@@ -51,11 +59,10 @@ As posições são amostras de uma execução. A duração das suítes inclui es
 
 ### 3. Medir antes de otimizar
 
-- [ ] Registrar, por revisão, a última tecla do lote, o início e fim da análise, a publicação, a confirmação de aplicação na página e o quadro seguinte. Usar um relógio monotônico no processo Qt para os tempos de ida e volta. Medir durações internas do navegador no próprio navegador.
-- [ ] Comparar nota curta, 5.001 parágrafos e nota mista. Separar a primeira abertura das edições com a prévia já carregada. Fazer 30 edições isoladas por cenário e uma sequência contínua. Anotar mediana, percentil 95 e quantas revisões foram substituídas antes da publicação.
-- [ ] Examinar a etapa mais cara primeiro. A [sessão](src/documentsession.cpp) espera 120 ms após a última alteração comum e ainda analisa o texto inteiro com a prévia ativa. O [modelo](src/previewmodel.cpp) envia a diferença entre revisões compatíveis. A página mede os blocos visíveis e recalcula posições acumuladas para a lista inteira.
-
-**Decisão.** Se o atraso surgir antes da publicação, medir separadamente inclusões e análise Markdown. Se aparecer no navegador, medir a atualização dos elementos e o recálculo das alturas. Se houver atraso apenas durante a digitação contínua, avaliar o intervalo de publicação. Qualquer análise parcial deve produzir o mesmo resultado da completa ao editar listas, tabelas, referências e blocos de código.
+- [x] Instrumentar o editor, a análise, a publicação e a aplicação na página. O [programa de medição](tests/writing_bench.cpp) permite ativar o WebEngine para medir a confirmação, o quadro seguinte e a duração interna da atualização.
+- [x] Comparar a primeira abertura, 30 edições isoladas e uma sequência contínua na nota curta, na de 5.001 parágrafos e na mista. A [comparação local](docs/desempenho.md) cobre até a publicação no modelo Qt e inclui as [180 amostras](docs/desempenho.csv).
+- [x] Reduzir a espera e o trabalho repetido por revisão. A [sessão](src/documentsession.cpp) reconta as linhas afetadas e reutiliza o HTML fora de edições simples. A [página](src/preview/page.js) mede apenas o bloco substituído quando a geometria anterior é válida. Os [testes diferenciais](tests/editing_tests.cpp) comparam a saída com uma análise completa.
+- [ ] Repetir as três medições com o WebEngine real no Wayland. Registrar a confirmação de aplicação e o quadro seguinte. Incluir na validação manual uma nota com imagens locais.
 
 ### 4. Validação e passagem para a fase 4
 
@@ -75,7 +82,7 @@ Antes de encerrar esta etapa, executar também `./bin/test -V` e registrar a con
 | Omarchy e Wayland · títulos | Qt, tema, resolução, escala, perfil, modo de foco e eventual deslocamento do texto | Pendente |
 | Mouse e touchpad · inversão | Dispositivo, vista de origem, trecho antes e depois e ocorrência de movimento residual | Pendente |
 | Nota mista · imagem, divisor e tipografia | Parágrafo de referência, posição, seleção e desfazer | Pendente |
-| Três notas · custo por revisão | Mediana e percentil 95 antes e depois, com a mesma configuração | Pendente |
+| Três notas · custo por revisão | Mediana e percentil 95 antes e depois, com a mesma configuração | [Medido até o modelo Qt](docs/desempenho.md). Navegador pendente |
 
 **Próxima decisão.** Avançar para a fase 4 quando os casos de regressão estiverem cobertos e a validação manual estiver registrada. Se restar alguma divergência, anotar a combinação exata que a reproduz. A primeira tarefa da fase 4 será resolver duas notas homônimas sem perder a origem do bloco durante a rolagem.
 

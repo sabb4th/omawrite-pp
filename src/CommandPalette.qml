@@ -8,7 +8,7 @@ Item {
     // The editor also exposes editing commands defined in Main.qml.
     required property var source
     signal command(string key)
-    readonly property alias opened: sheet.opened
+    readonly property alias opened: sheet.visible
     readonly property var review: backend.review
     property var spelling: ({})
     readonly property int size: Math.round(14 * Math.min(1.4, backend.textScale))
@@ -18,7 +18,9 @@ Item {
             return;
         spelling = review.suggestionsAt(source.cursorPosition);
         query.text = "";
+        results.currentIndex = 0;
         sheet.open();
+        query.forceActiveFocus();
     }
 
     function close() { sheet.close(); }
@@ -48,6 +50,7 @@ Item {
         add("modes", qsTr("Writing modes"), "Ctrl+Shift+L");
         add("focus", qsTr("Cycle focus"), "Ctrl+Shift+D", host.focusMode !== 0);
         add("typewriter", qsTr("Typewriter"), "Ctrl+Shift+T", host.typewriter);
+        add("animations", qsTr("Interface animations"), "", host.interfaceAnimations);
         add("syntax", qsTr("Syntax highlighting"), "", review.syntax);
         add("style", qsTr("Style check"), "", review.style);
         add("authors", qsTr("Show authors"), "Ctrl+Shift+A", review.authors);
@@ -103,6 +106,7 @@ Item {
         } else {
             switch (key) {
             case "spelling": review.spelling = !review.spelling; break;
+            case "animations": host.interfaceAnimations = !host.interfaceAnimations; break;
             case "syntax": review.syntax = !review.syntax; break;
             case "style": review.style = !review.style; break;
             case "authors": review.authors = !review.authors; break;
@@ -174,12 +178,13 @@ Item {
         focus: true
         modal: true
         padding: 9
-        enter: Transition {}
-        exit: Transition {}
-        onOpened: {
-            results.currentIndex = 0;
-            query.forceActiveFocus();
+        enter: Transition {
+            enabled: commands.host.interfaceAnimations
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 140 }
+            NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 175; easing.type: Easing.OutCubic }
         }
+        // Release the modal overlay immediately when a command opens another panel.
+        exit: Transition {}
         background: Rectangle {
             radius: 9
             color: backend.themePanelBackground
@@ -239,6 +244,10 @@ Item {
                         color: row.ListView.isCurrentItem ? Qt.alpha(backend.themeAccent, 0.17)
                              : row.hovered ? Qt.alpha(backend.themeForeground, 0.07) : "transparent"
                         radius: 5
+                        Behavior on color {
+                            enabled: commands.host.interfaceAnimations
+                            ColorAnimation { duration: 90 }
+                        }
                     }
                     contentItem: RowLayout {
                         Label {

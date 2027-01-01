@@ -4,14 +4,14 @@
 
 Editor Markdown para o Omarchy, baseado no [Omawrite](https://github.com/omacom/omawrite/tree/f4e8f013ce8146ef0688573aef0f6ea3f272ad9b). O executável, o identificador de janela, as preferências e os rascunhos usam o nome `omawrite-pp`. É possível manter os dois aplicativos instalados. O lançador usa o ícone Papercraft do Omawrite fornecido pelo tema do Omarchy.
 
-[Próximas fases e critérios de conclusão](PROXIMAS-FASES.md) · [Guia de uso](docs/fase-3.md) · [Releases](https://github.com/sabb4th/omawrite-pp/releases)
+[Próximas fases e critérios de conclusão](PROXIMAS-FASES.md) · [Guia de uso](docs/fase-3.md) · [Desempenho](docs/desempenho.md) · [Releases](https://github.com/sabb4th/omawrite-pp/releases)
 
 ## Instalar no Omarchy ou Arch Linux
 
-Baixe o pacote para x86_64 e o arquivo `SHA256SUMS` na [release v0.1.1](https://github.com/sabb4th/omawrite-pp/releases/tag/v0.1.1). No diretório dos downloads, confira a soma e instale o pacote.
+Baixe o pacote para x86_64 e o arquivo `SHA256SUMS` na [release v0.2.0](https://github.com/sabb4th/omawrite-pp/releases/tag/v0.2.0). No diretório dos downloads, confira a soma e instale o pacote.
 
 ```sh
-sha256sum -c SHA256SUMS && sudo pacman -U ./omawrite-pp-0.1.1-1-x86_64.pkg.tar.zst
+sha256sum -c SHA256SUMS && sudo pacman -U ./omawrite-pp-0.2.0-1-x86_64.pkg.tar.zst
 ```
 
 Abra **Omawrite++** com Super + Espaço ou execute `omawrite-pp`. Use Ctrl+R para abrir a prévia. Caso já tenha compilado o aplicativo em `~/.local`, confira com `command -v omawrite-pp` qual versão tem prioridade. O pacote instala o executável em `/usr/bin`.
@@ -36,6 +36,8 @@ A entrelinha começa em 140% e pode variar de 110% a 180%. Em documentos sem his
 
 Em janelas pequenas a coluna encolhe. Os marcadores de títulos, listas, tarefas e citações ficam na margem quando há espaço. Eles continuam no arquivo e podem ser editados. As barras desaparecem durante a escrita. Mover o mouse, pressionar Alt ou F10 traz os controles de volta.
 
+A biblioteca e a busca deslizam ao abrir e fechar. Ao escolher um título no **Sumário**, o editor desliza até a seção. A prévia ganha uma transição na primeira exibição. Para desligar esses efeitos, abra **Modos** com Ctrl+Shift+L e desative **Animações da interface**. A preferência fica salva para a próxima sessão.
+
 Clique no contador inferior para alternar entre palavras, caracteres e estimativa de leitura a 220 palavras por minuto. A contagem inclui o Markdown e trata sequências Unicode como grafemas.
 
 A roda do mouse acumula o movimento enquanto você gira e muda de direção assim que você inverte o giro. O touchpad acompanha os dedos. No modo máquina de escrever, é possível rolar para consultar outra seção e voltar ao centro ao retomar a digitação.
@@ -44,7 +46,8 @@ A roda do mouse acumula o movimento enquanto você gira e muda de direção assi
 |---|---|
 | Page Up, Page Down | Mover o cursor e a página juntos. Segure Shift para estender a seleção |
 | Ctrl+R, Ctrl+Shift+R | Alternar prévia dividida ou leitura em janela inteira |
-| Ctrl+E, Ctrl+Shift+O | Biblioteca e sumário |
+| Ctrl+E | Abrir a biblioteca, com a aba Sumário |
+| Ctrl+Shift+O | Abrir a busca rápida da biblioteca |
 | Ctrl+Espaço | Sugerir vínculos e etiquetas no editor |
 | Ctrl+Shift+P | Buscar um comando, corrigir a palavra atual ou marcar a seleção |
 | Ctrl+Shift+L, Ctrl+Shift+A | Abrir Modos ou alternar as marcas de autoria |

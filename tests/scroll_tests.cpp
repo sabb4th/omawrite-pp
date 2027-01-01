@@ -112,6 +112,49 @@ private slots:
         QCOMPARE(cursor(), 0);
     }
 
+    void outlineNavigation() {
+        QString text;
+        for (int i = 1; i <= 60; ++i)
+            text += QString("## Porto %1\n\nTexto longo.\n\n").arg(i);
+        editor->setProperty("text", text);
+        editor->setProperty("cursorPosition", 0);
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        auto *tab = window->findChild<QQuickItem *>("libraryOutline");
+        auto *field = window->findChild<QQuickItem *>("librarySearch");
+        auto *panel = window->findChild<QQuickItem *>("libraryPanel");
+        QVERIFY(tab && field && panel);
+        QTRY_COMPARE(panel->opacity(), 1.0);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          tab->mapToScene(tab->boundingRect().center()).toPoint());
+        const auto choose = [&](int n) {
+            const auto title = QString("Porto %1").arg(n);
+            field->forceActiveFocus();
+            field->setProperty("text", title);
+            QTest::keyClick(window, Qt::Key_Return);
+            QCOMPARE(cursor(), text.indexOf("## " + title));
+            QVERIFY(editor->hasActiveFocus());
+        };
+        choose(40);
+        const double first = offset();
+        QVERIFY(caret() > viewport->height());
+        QTRY_VERIFY(offset() > first);
+        QTRY_VERIFY(caret() > 0 && caret() < viewport->height() / 4);
+        QTest::qWait(400);
+        QVERIFY(offset() - first <= viewport->height() + 1);
+        choose(20);
+        wheel(0, -17);
+        const double interrupted = offset();
+        QTest::qWait(400);
+        QCOMPARE(offset(), interrupted);
+        window->setProperty("interfaceAnimations", false);
+        choose(30);
+        QVERIFY(caret() > 0 && caret() < viewport->height() / 4);
+        window->setProperty("typewriter", true);
+        choose(45);
+        QVERIFY(qAbs(caret() - viewport->height() / 2) < 2);
+        QCOMPARE(backend->documentText(), text);
+    }
+
     void rapidWheelAndReversal() {
         for (int i = 0; i < 24; ++i) {
             wheel(-15);

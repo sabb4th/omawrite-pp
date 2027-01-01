@@ -13,6 +13,7 @@ Item {
     property color tooltipTextColor: "#d0d0d0"
     // The icons are drawn on a 16-pixel grid and scaled to this size.
     property real size: 16
+    readonly property bool animate: Window.window?.interfaceAnimations ?? false
 
     signal clicked()
 
@@ -39,6 +40,24 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: label
     Accessible.onPressAction: control.clicked()
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: hitArea.width
+        height: width
+        radius: 5
+        color: control.iconColor
+        opacity: hitArea.pressed ? 0.18 : hitArea.containsMouse ? 0.09 : 0
+        scale: hitArea.containsMouse ? 1 : 0.8
+        Behavior on opacity {
+            enabled: control.animate
+            NumberAnimation { duration: 100 }
+        }
+        Behavior on scale {
+            enabled: control.animate
+            NumberAnimation { duration: 145; easing.type: Easing.OutCubic }
+        }
+    }
 
     Canvas {
         id: iconCanvas

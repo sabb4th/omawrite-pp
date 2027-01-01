@@ -9,6 +9,7 @@ Rectangle {
     // Includes the editor’s undoable replaceText operation.
     required property var source
     signal fileRequested(url file)
+    signal headingRequested(int position)
     signal dismissed()
 
     readonly property var library: backend.library
@@ -66,7 +67,7 @@ Rectangle {
             return;
         const row = results.model[index];
         if (showingOutline) {
-            source.cursorPosition = row.start;
+            headingRequested(row.start);
             source.forceActiveFocus();
         } else if (row.folder) {
             folders = folders.concat([row.path]);
@@ -171,6 +172,7 @@ Rectangle {
         RowLayout {
             spacing: 2
             WritingButton {
+                id: filesTab
                 objectName: "libraryFiles"
                 text: qsTr("Library")
                 selected: !panel.showingOutline
@@ -179,6 +181,7 @@ Rectangle {
                 onClicked: panel.switchPage(false)
             }
             WritingButton {
+                id: outlineTab
                 objectName: "libraryOutline"
                 text: qsTr("Outline")
                 selected: panel.showingOutline
@@ -191,6 +194,24 @@ Rectangle {
                 hint: qsTr("Close")
                 Accessible.name: hint
                 onClicked: panel.dismissed()
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.topMargin: -8
+            implicitHeight: 2
+            Rectangle {
+                readonly property Item tab: panel.showingOutline ? outlineTab : filesTab
+                x: tab.x + (tab.width - width) / 2
+                width: Math.min(26, tab.width)
+                height: 2
+                radius: 1
+                color: panel.accent
+                Behavior on x {
+                    enabled: panel.visible && filesTab.animate
+                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                }
             }
         }
 

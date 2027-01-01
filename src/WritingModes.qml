@@ -26,6 +26,10 @@ Popup {
             height: 20
             radius: 10
             color: control.checked ? backend.themeAccent : Qt.alpha(panel.host.textColor, 0.17)
+            Behavior on color {
+                enabled: panel.host.interfaceAnimations
+                ColorAnimation { duration: 130 }
+            }
             border.color: control.visualFocus ? panel.host.textColor : "transparent"
             Rectangle {
                 x: control.checked ? 16 : 2
@@ -34,7 +38,10 @@ Popup {
                 height: 16
                 radius: 8
                 color: control.checked ? backend.themeAccentForeground : panel.host.pageColor
-                Behavior on x { NumberAnimation { duration: 100 } }
+                Behavior on x {
+                    enabled: panel.host.interfaceAnimations
+                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                }
             }
         }
         contentItem: Label {
@@ -83,6 +90,13 @@ Popup {
             text: qsTr("Typewriter")
             checked: panel.host.typewriter
             onToggled: panel.host.typewriter = checked
+        }
+        Divider {}
+        ModeSwitch {
+            objectName: "animationsButton"
+            text: qsTr("Interface animations")
+            checked: panel.host.interfaceAnimations
+            onToggled: panel.host.interfaceAnimations = checked
         }
         Divider {}
         ModeSwitch {

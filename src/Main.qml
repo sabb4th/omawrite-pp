@@ -32,13 +32,22 @@ ApplicationWindow {
     readonly property real textScale: backend.textScale
     readonly property int editorFontPixelSize: scaledSize(20)
     readonly property int footerHeight: Math.max(42, scaledSize(42))
-    readonly property int gutter: Math.min(Math.ceil(writerFontMetrics.averageCharacterWidth * 7.5),
-                                           Math.floor(editorFlick.width * (previewMode === 1 ? 0.10 : 0.20)))
+    // Reserve space for the first three heading levels before typing.
+    // Measuring the current line instead would shift the column on each edit.
+    readonly property int gutter: {
+        const limit = Math.floor(editorFlick.width * 0.20);
+        const preferred = Math.ceil(writerFontMetrics.averageCharacterWidth * 7.5);
+        if (previewMode !== 1)
+            return Math.min(limit, preferred);
+        const compact = Math.min(preferred, Math.floor(editorFlick.width * 0.10));
+        return Math.min(limit, Math.max(compact, Math.ceil(writerFontMetrics.advanceWidth("### "))));
+    }
     readonly property int editorWidth: Math.max(0, Math.min(
         Math.round(writerFontMetrics.averageCharacterWidth * preferences.columns),
         editorFlick.width - 2 * gutter - 12))
     property int focusMode: 0
     property alias typewriter: preferences.typewriter
+    property alias interfaceAnimations: preferences.interfaceAnimations
     property bool typing: false
     readonly property bool barsVisible: !typing || searchOpen || !editor.activeFocus
                                         || typePanel.visible || previewMode === 2
@@ -48,6 +57,7 @@ ApplicationWindow {
         category: "writing"
         property int columns: 68
         property bool typewriter: false
+        property bool interfaceAnimations: true
         property string previewFace: "Quattro"
         property real split: 0.5
     }
@@ -80,6 +90,10 @@ ApplicationWindow {
         typing = false;
         if (searchOpen) closeSearch();
         if (previewMode === 2) libraryOpen = false;
+        // Disconnect the page before clearing the model. Closing a preview
+        // must not dispatch one last empty revision to a disappearing view.
+        if (!previewMode)
+            previewLoader.active = false;
         backend.enablePreview(previewMode !== 0);
         if (previewMode && !previewLoader.active) {
             previewLoader.setSource("PreviewPane.qml", {
@@ -87,8 +101,6 @@ ApplicationWindow {
                 face: Qt.binding(function() { return win.previewFace; })
             });
             previewLoader.active = true;
-        } else if (!previewMode) {
-            previewLoader.active = false;
         }
         if (previewMode === 2) previewLoader.forceActiveFocus();
     }
@@ -251,9 +263,8 @@ ApplicationWindow {
     function openSearch(withReplace) {
         if (previewMode === 2) previewMode = 1;
         typing = false;
+        replaceOpen = withReplace || (searchOpen && replaceOpen);
         searchOpen = true;
-        if (withReplace)
-            replaceOpen = true;
         searchField.forceActiveFocus();
         searchField.selectAll();
         // A search still waiting in an open bar lands on its first match.
@@ -272,7 +283,6 @@ ApplicationWindow {
         backend.setSearchHighlight("", -1);
         editor.deselect();
         searchUpdating = false;
-        replaceOpen = false;
     }
 
     // Restyling a large document for each letter typed makes typing a word
@@ -617,6 +627,17 @@ ApplicationWindow {
         containerHeight: win.height
     }
 
+    // Animate only the painted surface. The editor and WebEngine each get
+    // their final width once, even when a shortcut reverses a transition.
+    component PanelFade: Behavior {
+        id: fade
+        enabled: win.interfaceAnimations
+        NumberAnimation {
+            duration: fade.targetValue === 0 ? 115 : 185
+            easing.type: Easing.OutCubic
+        }
+    }
+
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
     Item {
@@ -642,7 +663,7 @@ ApplicationWindow {
         }
 
         id: workspace
-        readonly property real side: libraryPanel.visible ? libraryPanel.width : 0
+        readonly property real side: win.libraryOpen ? libraryPanel.width : 0
         readonly property real available: width - side
         readonly property real fraction: Math.max(0.32, Math.min(0.68, preferences.split))
         readonly property real previewWidth: win.previewMode === 2 ? available
@@ -653,7 +674,14 @@ ApplicationWindow {
             objectName: "libraryPanel"
             host: win
             source: editor
-            visible: win.libraryOpen
+            z: 3
+            enabled: win.libraryOpen
+            visible: win.libraryOpen || opacity > 0
+            opacity: win.libraryOpen ? 1 : 0
+            PanelFade on opacity {}
+            transform: Translate {
+                x: (Qt.application.layoutDirection === Qt.RightToLeft ? 24 : -24) * (1 - libraryPanel.opacity)
+            }
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
@@ -661,6 +689,7 @@ ApplicationWindow {
             anchors.bottomMargin: win.footerHeight
             width: Math.min(320, Math.max(208, Math.round(parent.width * 0.22)))
             onFileRequested: file => win.requestOpen(file)
+            onHeadingRequested: position => editorFlick.revealHeading(position)
             onDismissed: win.toggleLibrary()
         }
         Loader {
@@ -673,6 +702,12 @@ ApplicationWindow {
             anchors.topMargin: win.footerHeight
             anchors.bottomMargin: win.footerHeight
             width: workspace.previewWidth
+            // Reveal once per opening, never on subsequent Markdown revisions.
+            opacity: item && item.displayed >= 0 ? 1 : 0
+            PanelFade on opacity {}
+            transform: Translate {
+                x: (Qt.application.layoutDirection === Qt.RightToLeft ? -16 : 16) * (1 - previewLoader.opacity)
+            }
             clip: true
         }
         MouseArea {
@@ -698,6 +733,10 @@ ApplicationWindow {
                 height: parent.height
                 width: parent.containsMouse ? 2 : 1
                 color: parent.containsMouse ? backend.themeAccent : Qt.alpha(win.textColor, 0.15)
+                Behavior on color {
+                    enabled: win.interfaceAnimations
+                    ColorAnimation { duration: 110 }
+                }
             }
         }
 
@@ -776,6 +815,34 @@ ApplicationWindow {
             function jump(y) {
                 cancelFlick();
                 motion.jump(y);
+            }
+
+            function revealHeading(position) {
+                if (editor.inputMethodComposing || position < 0 || position > editor.length)
+                    return;
+                cancelFlick();
+                motion.stop();
+                reading = false;
+                turningPage = true;
+                try {
+                    editor.cursorPosition = position;
+                } finally {
+                    turningPage = false;
+                }
+                const rect = editor.positionToRectangle(position);
+                const target = motion.bound(win.typewriter
+                    ? editor.y + rect.y + (rect.height - height) / 2 : rect.y);
+                if (!win.interfaceAnimations) {
+                    jump(target);
+                    return;
+                }
+                // Limit travel on long jumps so the reader sees the destination
+                // arrive without scrolling through every intervening chapter.
+                const distance = target - contentY;
+                if (Math.abs(distance) > height)
+                    jump(target - Math.sign(distance) * height);
+                scrollLinger.restart();
+                motion.move(target, true);
             }
 
             function followCaret() {
@@ -1598,6 +1665,8 @@ ApplicationWindow {
         }
 
         Pane {
+            id: searchBar
+            objectName: "searchBar"
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
@@ -1605,7 +1674,13 @@ ApplicationWindow {
             anchors.leftMargin: 12
             anchors.rightMargin: 12
             height: win.scaledSize(win.replaceOpen ? 104 : 56)
-            visible: win.searchOpen
+            enabled: win.searchOpen
+            visible: win.searchOpen || opacity > 0
+            // Keep the second row in place until the closing fade finishes.
+            onVisibleChanged: if (!visible) win.replaceOpen = false
+            opacity: win.searchOpen ? 1 : 0
+            PanelFade on opacity {}
+            transform: Translate { y: -12 * (1 - searchBar.opacity) }
             z: 10
             leftPadding: 16
             rightPadding: 8

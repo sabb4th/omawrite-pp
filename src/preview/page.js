@@ -7,10 +7,12 @@ window.paperView = (() => {
     const below = document.querySelector("#below");
     let entries = [], revision = -1, start = 0, end = 0, offsets = [0];
     let windowed = false, expanding = false, manual = false, scheduled = false;
-    let intercept = 32, slope = 0.075, textUpdates = 0;
+    let intercept = 32, slope = 0.075, textUpdates = 0, gesture = 0;
     const limit = () => Math.max(0, document.documentElement.scrollHeight - innerHeight);
     const top = () => above.offsetTop;
-    const height = e => e.height || Math.max(8, intercept + slope * e.html.length);
+    // Encoded image bytes are not lines of text. Do not let an offscreen
+    // photo add hundreds of thousands of pixels to the estimated document.
+    const height = e => e.height || Math.max(8, intercept + slope * e.textLength);
 
     function locate(y) {
         let lo = 0, hi = entries.length;
@@ -27,7 +29,7 @@ window.paperView = (() => {
         for (let i = start; i < end; ++i) {
             const e = entries[i];
             e.height = e.node.getBoundingClientRect().height;
-            if (e.html.length > 3000 || e.height > innerHeight) continue;
+            if (e.textLength !== e.html.length || e.textLength > 3000 || e.height > innerHeight) continue;
             ++n;
             x += e.html.length;
             y += e.height;
@@ -138,22 +140,42 @@ window.paperView = (() => {
 
     function apply(change) {
         if (change.base !== -1 && change.base !== revision) return -1;
-        const saved = anchor();
         const at = change.start;
         const count = change.base === -1 ? entries.length : change.removed;
+        revision = change.revision;
+        if (change.base !== -1 && !count && !change.html.length) return revision;
+        const saved = anchor();
         const removed = entries.slice(at, at + count);
+        const oldHeight = removed[0]?.height;
         const inserted = change.html.map((html, i) => {
             const e = removed[i] || {};
             e.html = html;
+            e.textLength = html.includes('src="data:image/')
+                ? html.replace(/src="data:image\/[^"]*"/g, "").length : html.length;
             e.dirty = true;
             e.height = 0;
             return e;
         });
+        // A single mounted section can change without moving either spacer.
+        // Keep the measured neighbours and the scroll anchor intact.
+        if (change.base !== -1 && !scheduled && count === 1 && inserted.length === 1 &&
+                at >= start && at < end && oldHeight && inserted[0].node?.isConnected) {
+            const entry = inserted[0];
+            const next = entry.node.nextSibling;
+            const node = nodeFor(entry);
+            if (!node.isConnected) paper.insertBefore(node, next);
+            entry.height = node.getBoundingClientRect().height;
+            const delta = height(entry) - oldHeight;
+            if (delta) {
+                for (let j = at + 1; j < offsets.length; ++j) offsets[j] += delta;
+                restore(saved);
+            }
+            return revision;
+        }
         for (let i = inserted.length; i < removed.length; ++i)
             removed[i].node?.remove();
         // Concatenation also handles very large pastes without an argument limit.
         entries = entries.slice(0, at).concat(inserted, entries.slice(at + count));
-        revision = change.revision;
         const counter = getComputedStyle(paper).counterReset;
         if (entries.length <= 2000 || counter !== "none" || expanding) windowed = false;
         else if (entries.length > 4000) windowed = true;
@@ -187,17 +209,19 @@ window.paperView = (() => {
         const first = top();
         for (let k = Math.max(0, i - 3); k < Math.min(entries.length, i + 5); ++k)
             points.push([k, k === 0 ? 0 : first + offsets[k]]);
-        return {points, max: limit(), y: scrollY, height: innerHeight};
+        return {points, max: limit(), y: scrollY, height: innerHeight, gesture};
     }
 
-    function seek(y, expected) {
-        if (expected !== revision) return;
+    function seek(y, expected, sampledGesture) {
+        // The WebChannel round trip can span a change of scroll direction.
+        if (expected !== revision || sampledGesture !== gesture) return;
         manual = false;
         const i = locate(y - top());
         const dy = y - offsets[i];
         if (windowed && (i < start + 12 || i > end - 24)) {
+            const bottom = y > 0 && y >= limit() - 1;
             draw(i);
-            y = offsets[i] + dy;
+            y = bottom ? limit() : offsets[i] + dy;
         }
         scrollTo(0, Math.max(0, y));
     }
@@ -211,7 +235,10 @@ window.paperView = (() => {
         restore(saved);
     }
     for (const event of ["wheel", "pointerdown", "keydown", "touchstart"])
-        addEventListener(event, () => manual = true, {passive:true});
+        addEventListener(event, () => {
+            ++gesture;
+            manual = true;
+        }, {passive:true});
     addEventListener("scroll", () => {
         if (!windowed || !manual) return;
         const i = locate(scrollY - top());
@@ -242,6 +269,12 @@ new QWebChannel(qt.webChannelTransport, channel => {
     bridge = channel.objects.preview;
     bridge.ready();
 });
+
+function applyPage(change) {
+    const start = performance.now();
+    const result = paperView.apply(change);
+    bridge.applied(result, performance.now() - start);
+}
 
 function sendMeasurement(serial, index, revision) {
     const data = paperView.sample(index, revision);

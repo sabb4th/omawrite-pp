@@ -201,7 +201,9 @@ private slots:
         QVERIFY(editor && search);
         editor->forceActiveFocus();
         QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
-        QTRY_VERIFY(search->hasActiveFocus());
+        // The command field must accept input even during its entrance.
+        QTest::keyClick(window, 's');
+        QCOMPARE(search->property("text").toString(), "s");
         search->setProperty("text", "syntax");
         QTest::keyClick(window, Qt::Key_Return);
         QTRY_VERIFY(backend.review()->syntax());

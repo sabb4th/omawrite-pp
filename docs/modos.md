@@ -1,6 +1,6 @@
 # Modos de escrita
 
-Abra **Modos** com Ctrl+Shift+L. Os cinco controles podem ser combinados. Para marcar uma seleção ou mudar o idioma do corretor, use Ctrl+Shift+P.
+Abra **Modos** com Ctrl+Shift+L. Os cinco modos de escrita podem ser combinados. Para marcar uma seleção ou mudar o idioma do corretor, use Ctrl+Shift+P.
 
 | Modo da referência | Comportamento | Situação no Omawrite++ |
 |---|---|---|
@@ -9,6 +9,12 @@ Abra **Modos** com Ctrl+Shift+L. Os cinco controles podem ser combinados. Para m
 | Syntax Highlighting | Dar cores a adjetivos, substantivos, advérbios, verbos e conjunções. | Regras locais de vocabulário e sufixos em português e inglês. Palavras ambíguas podem receber a cor errada. |
 | Style Check | Assinalar voz passiva, clichês, expressões de preenchimento, redundâncias e termos de uma lista pessoal. | Cobertura parcial com expressões predefinidas e termos pessoais em review.json. |
 | Show Authors | Exibir a origem de trechos marcados como humano, IA ou referência. | Marcação explícita pela paleta. Ctrl+Shift+A alterna a visualização. A marca registra a atribuição feita pelo usuário. |
+
+## Animações da interface
+
+O painel **Modos** e a paleta de comandos oferecem **Animações da interface**. A opção vem ligada e fica salva entre sessões. Ela controla as transições das barras, da busca, da biblioteca, da prévia, da paleta e dos botões. O movimento da roda do mouse e do touchpad continua com o mesmo comportamento.
+
+Ao abrir a biblioteca, a coluna de escrita assume a largura final de uma só vez. O painel desliza sobre o espaço reservado. A prévia aparece quando recebe a página inicial e permanece visível durante as edições seguintes.
 
 ## Evidências e decisões
 

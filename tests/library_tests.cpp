@@ -174,6 +174,7 @@ private slots:
                     id: panel
                     host: win
                     source: editor
+                    onHeadingRequested: position => editor.cursorPosition = position
                     width: 300; height: win.height
                 }
             }

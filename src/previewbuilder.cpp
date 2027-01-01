@@ -1,5 +1,6 @@
 #include "previewbuilder.h"
 #include "codehighlighter.h"
+#include "contentblocks.h"
 
 #include <QDir>
 #include <QFile>
@@ -18,13 +19,15 @@ QString str(const MD_ATTRIBUTE &a) {
 struct Renderer {
     QByteArray input;
     QString root;
+    QStringList *dependencies;
     QList<int> bytes{0}, positions{0};
     QList<PreviewPiece> pieces;
     int depth = 0, first = -1, last = -1, imageDepth = 0, budget = 16 * 1024 * 1024;
     QString html, lang, code, alt, image;
     bool codeBlock = false;
 
-    Renderer(const QString &text, const QString &file) : input(text.toUtf8()) {
+    Renderer(const QString &text, const QString &file, QStringList *files)
+        : input(text.toUtf8()), dependencies(files) {
         if (!file.isEmpty())
             root = QFileInfo(file).canonicalPath();
         for (int i = 0; i < text.size(); ++i)
@@ -51,10 +54,21 @@ struct Renderer {
         if (root.isEmpty() || !url.isRelative() || !url.authority().isEmpty())
             return {};
         const auto relative = url.path(QUrl::FullyDecoded);
+        if (relative.isEmpty() || QDir::isAbsolutePath(relative) || relative.contains(QChar::Null))
+            return {};
         const QFileInfo info(QDir(root), relative);
         const QString canonical = info.canonicalFilePath();
-        if (QDir::isAbsolutePath(relative) || !canonical.startsWith(root + '/')
-                || !info.isFile() || info.size() > qMin(budget, 6 * 1024 * 1024))
+        if (!canonical.isEmpty() && !canonical.startsWith(root == "/" ? root : root + '/'))
+            return {};
+        // Collect actual Markdown image targets here, after MD4C has resolved
+        // reference links. Missing files can appear later in a watched folder.
+        if (dependencies && dependencies->size() < 256 && !info.isDir()) {
+            const auto target = canonical.isEmpty()
+                ? ContentBlocks::localPath(root, root, relative) : canonical;
+            if (!target.isEmpty() && !dependencies->contains(target))
+                dependencies->append(target);
+        }
+        if (canonical.isEmpty() || !info.isFile() || info.size() > qMin(budget, 6 * 1024 * 1024))
             return {};
         QFile file(canonical);
         if (!file.open(QIODevice::ReadOnly))
@@ -207,8 +221,9 @@ struct Renderer {
 };
 }
 
-QList<PreviewPiece> PreviewBuilder::render(const QString &expanded, const QString &filePath) {
-    Renderer r(expanded, filePath);
+QList<PreviewPiece> PreviewBuilder::render(const QString &expanded, const QString &filePath,
+                                           QStringList *dependencies) {
+    Renderer r(expanded, filePath, dependencies);
     MD_PARSER parser{};
     parser.flags = MD_DIALECT_GITHUB | MD_FLAG_NOHTML | MD_FLAG_LATEXMATHSPANS
                  | MD_FLAG_WIKILINKS | MD_FLAG_HIGHLIGHT;

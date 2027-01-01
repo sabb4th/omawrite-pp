@@ -6,7 +6,7 @@ Esta entrega reúne a prévia da fase 3 e as primeiras integrações das fases 4
 
 | Fase | Entrega utilizável | Trabalho restante |
 |---|---|---|
-| 3 | Prévia ao vivo com atualização por blocos, seis estilos e rolagem nos dois sentidos | Medir a latência em notas extensas com muitas imagens e melhorar o reaproveitamento da análise |
+| 3 | Prévia ao vivo com atualização por blocos, seis estilos e rolagem nos dois sentidos | Medir a aplicação no navegador em notas extensas com muitas imagens |
 | 4 | Inclusões locais em prévia, cópia e exportação | Resolução entre pastas da biblioteca |
 | 5 | Índice local, busca, sumário e sugestões | Medir o custo de reindexação em coleções grandes |
 | 6 | Paleta de comandos, atalhos adicionais, trechos e Hunspell | Mostrar conflitos de atalhos na interface |
@@ -31,9 +31,13 @@ Com a prévia aberta, o campo **Prévia** escolhe o estilo da página de leitura
 
 ![Nota com tarefas, equação, código e tabela](previa-escura.png)
 
-O editor só carrega a vista WebEngine ao abrir a prévia. Após uma pausa na digitação, o processo de preparação expande as inclusões e analisa o Markdown com MD4C. O modelo compara blocos com a última publicação e envia apenas a faixa alterada quando a revisão da página confere. Ao perder uma atualização, a página recebe uma cópia completa. O navegador reutiliza os elementos preservados. O analisador ainda percorre o texto completo em cada atualização.
+O editor só carrega o WebEngine ao abrir a prévia. O programa agrupa teclas próximas e também tenta publicar durante a escrita contínua. Ao editar uma linha isolada de prosa ou um título simples, pode reaproveitar os demais blocos. Mudanças estruturais ou dependências externas exigem a análise completa com MD4C.
 
-Acima de 4.000 blocos, a página mantém uma janela de elementos próximos e estima as alturas dos demais. A sincronização filtra pontos fora de ordem, interpola entre âncoras e aproxima os extremos. Um bloco muito alto, uma imagem que acabou de carregar ou uma inclusão de várias páginas pode mudar o alinhamento.
+Quando a revisão confere, o modelo envia apenas a faixa alterada. Se uma atualização se perder, a página recebe uma cópia completa. A troca de um único bloco visível permite medir só aquele trecho e manter a posição de leitura. Consulte as [medições de escrita e prévia](desempenho.md) para comparar as três notas de teste.
+
+Acima de 4.000 blocos, a página mantém uma janela de elementos próximos e estima as alturas dos demais. A sincronização filtra pontos fora de ordem, interpola entre âncoras e aproxima os extremos. Uma imagem incorporada fica fora da estimativa por comprimento de texto. Quando a altura muda, a página tenta manter o mesmo bloco no topo, com o mesmo deslocamento. Um gesto na prévia invalida comandos de rolagem calculados antes dele.
+
+A prévia acompanha imagens locais de notas salvas, inclusive em trechos incluídos. Experimente escrever `![Mapa](imagens/mapa.png)` e substituir o PNG mantendo o caminho. Se apagar o arquivo, a prévia mostra o texto alternativo até a imagem voltar. A lista de dependências monitoradas comporta até 256 caminhos, com prioridade para as inclusões.
 
 As fórmulas usam KaTeX local. O realce de código usa gramáticas Tree-sitter instaladas no sistema ou no diretório local de parsers do Neovim. Sem gramática compatível, o código permanece legível como texto. A prévia bloqueia HTML ativo, navegação por links e imagens de rede. Prefira PNG, JPEG, WebP ou GIF locais. A referência a SVG pode permanecer no Markdown sem renderização na página.
 
@@ -64,7 +68,11 @@ Abra **Ctrl+E** e use **+** para escolher uma pasta. O índice SQLite com FTS5 f
 | `text:inverno NOT verao` | Um termo sem o outro |
 | `text:NEAR(inverno frio, 2)` | Palavras próximas |
 
-Use **Ctrl+Shift+O** para navegar pelos títulos, inclusive antes de salvar. Alt+↑ e Alt+↓ movem a seção. Desfaça com Ctrl+Z. No editor, pressione **Ctrl+Espaço** para sugerir destinos de links, wikilinks e etiquetas. A atualização do índice ocorre em segundo plano. O desempenho em bibliotecas muito grandes ainda precisa de medição.
+**Ctrl+Shift+O** abre a busca rápida da biblioteca. Para navegar pelos títulos da nota atual, mesmo antes de salvá-la, pressione **Ctrl+E** e selecione **Sumário**. Clique no título ou filtre a lista e pressione Enter. Alt+↑ e Alt+↓ movem a seção. Desfaça com Ctrl+Z.
+
+Ao escolher um título, o editor posiciona o texto perto do topo ou no centro, se o modo máquina de escrever estiver ligado. A animação percorre no máximo uma tela. Use a roda ou o touchpad para assumir a rolagem. Para ir direto ao destino, desligue **Animações da interface** em **Modos**.
+
+No editor, pressione **Ctrl+Espaço** para sugerir destinos de links, wikilinks e etiquetas. A atualização do índice ocorre em segundo plano. O desempenho em bibliotecas muito grandes ainda precisa de medição.
 
 ## Fase 6 · Comandos, trechos e corretor
 

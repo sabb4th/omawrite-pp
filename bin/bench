@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+nice -n 16 cmake -S "$root" -B "$root/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+nice -n 16 cmake --build "$root/build" --parallel 1 --target writing_bench
+export QT_QPA_PLATFORM="${OMAWRITE_BENCH_PLATFORM:-offscreen}" QT_QPA_PLATFORMTHEME=""
+export QT_QUICK_BACKEND="${QT_QUICK_BACKEND:-software}" QSG_RENDER_LOOP=basic
+exec nice -n 16 "$root/build/writing_bench" "$@"

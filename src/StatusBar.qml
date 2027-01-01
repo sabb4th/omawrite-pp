@@ -14,7 +14,11 @@ Item {
     height: bar.host.footerHeight
     opacity: bar.host.barsVisible ? 1 : 0
     enabled: opacity > 0.5
-    Behavior on opacity { NumberAnimation { duration: 170 } }
+    transform: Translate { y: 7 * (1 - bar.opacity) }
+    Behavior on opacity {
+        enabled: bar.host.interfaceAnimations
+        NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
+    }
     Rectangle {
         width: parent.width
         height: 1

@@ -20,15 +20,18 @@ Item {
     property bool sending: false
     property bool followingPreview: false
     property int displayed: -1
+    property real lastApplyMs: 0
     property int sequence: 0
+    property int editorRequest: -1
     readonly property bool current: loaded && displayed === model.revision && !sending
 
     function updatePage() {
         if (!loaded || sending || displayed === model.revision)
             return;
         sending = true;
+        editorRequest = -1;
         ++sequence;
-        web.runJavaScript("bridge.applied(paperView.apply(" + model.packet(displayed) + "))");
+        web.runJavaScript("applyPage(" + model.packet(displayed) + ")");
     }
 
     // A short-lived WebEngineView must never retain JavaScript callbacks
@@ -43,7 +46,8 @@ Item {
             pane.restyle();
             pane.updatePage();
         }
-        function applied(result: int) {
+        function applied(result: int, elapsed: real) {
+            pane.lastApplyMs = elapsed;
             pane.sending = false;
             pane.displayed = result;
             if (result !== pane.model.revision)
@@ -52,8 +56,12 @@ Item {
                 pane.trackEditor();
         }
         function measured(serial: int, fromPage: bool, payload: string) {
-            if (serial === pane.sequence && pane.current)
-                pane.align(fromPage, JSON.parse(payload));
+            // Programmatic page scrolling may send a request with no reply.
+            // Only a real page measurement may supersede an editor request.
+            if (!pane.current || serial !== (fromPage ? pane.sequence : pane.editorRequest))
+                return;
+            pane.editorRequest = -1;
+            pane.align(fromPage, JSON.parse(payload));
         }
     }
 
@@ -75,7 +83,9 @@ Item {
     function sync(fromPage) {
         if (!current || !model.count)
             return;
-        const serial = fromPage ? sequence : ++sequence;
+        const serial = ++sequence;
+        if (!fromPage)
+            editorRequest = serial;
         const offset = viewport.contentY - source.y;
         const index = fromPage ? -1 : model.indexAt(source.positionAt(0, Math.max(0, offset)));
         web.runJavaScript("sendMeasurement(" + serial + "," + index + "," + displayed + ")");
@@ -98,7 +108,7 @@ Item {
             pane.followingPreview = false;
         } else {
             const y = ScrollMap.position(matches, v.contentY, editorMax, data.max, v.height);
-            web.runJavaScript("paperView.seek(" + y + "," + pane.displayed + ")");
+            web.runJavaScript("paperView.seek(" + y + "," + pane.displayed + "," + data.gesture + ")");
         }
     }
 

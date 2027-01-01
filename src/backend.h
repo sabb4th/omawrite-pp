@@ -172,6 +172,7 @@ signals:
 
 private:
     friend class OmawriteTest;
+    friend class DocumentWorker;
 
     void selectFont(const QString &family, bool duo);
     void loadDocumentText(const QString &text, const QUrl &source = {});
@@ -222,6 +223,8 @@ private:
     bool m_formattingTypography = false;
     int m_lastChangePos = 0;
     int m_lastChangeAdded = 0;
+    int m_lastChangeRemoved = 0;
+    int m_pendingChanges = 0;
     PreviewModel m_preview;
     DocumentExport m_exporter;
     ReviewController m_review;

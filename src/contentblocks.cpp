@@ -43,9 +43,11 @@ bool supported(const QString &path) {
            || image(suffix) || !language(suffix).isEmpty();
 }
 
+} // namespace
+
 // Resolve each component, including symlinks. Keep missing, in-tree paths so
 // that their parent directories can be watched for a later create or rename.
-QString localPath(const QString &root, const QString &folder, const QString &relative) {
+QString ContentBlocks::localPath(const QString &root, const QString &folder, const QString &relative) {
     if (root.isEmpty() || relative.isEmpty() || QDir::isAbsolutePath(relative)
             || relative.contains(QChar::Null) || relative.contains('\n') || relative.contains('\r'))
         return {};
@@ -64,6 +66,7 @@ QString localPath(const QString &root, const QString &folder, const QString &rel
     return current;
 }
 
+namespace {
 QString imageUrl(const QString &root, const QString &path) {
     return QString::fromLatin1(QUrl::toPercentEncoding(QDir(root).relativeFilePath(path), "/"));
 }
@@ -82,7 +85,7 @@ QString rebaseImages(const QString &line, const QString &folder, const QString &
         const int group = match.capturedStart(1) < 0 ? 2 : 1;
         const QString url = match.captured(group);
         if (!QUrl(url).isRelative()) continue;
-        const auto path = localPath(root, folder, QUrl::fromPercentEncoding(url.toUtf8()));
+        const auto path = ContentBlocks::localPath(root, folder, QUrl::fromPercentEncoding(url.toUtf8()));
         if (path.isEmpty()) continue;
         result += QStringView(line).mid(last, match.capturedStart(group) - last - (group == 1 ? 1 : 0));
         result += imageUrl(root, path);

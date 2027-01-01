@@ -58,6 +58,102 @@ private slots:
         QCOMPARE(r.inclusions, QStringList{"a.md"});
     }
 
+    void incrementalMatchesFullAnalysis() {
+        DocumentWorker worker;
+        quint64 revision = 0;
+        auto check = [&](const QString &text, int partial = -1) {
+            const auto r = worker.analyze(++revision, text, true);
+            const auto full = DocumentWorker().analyze(revision, text, true);
+            if (partial >= 0)
+                QCOMPARE(r.incremental, bool(partial));
+            QCOMPARE(r.words, full.words);
+            QCOMPARE(r.characters, full.characters);
+            QCOMPARE(r.dependencies, full.dependencies);
+            QCOMPARE(r.inclusions, full.inclusions);
+            QCOMPARE(r.blocks.size(), full.blocks.size());
+            for (int i = 0; i < full.blocks.size(); ++i) {
+                QCOMPARE(r.blocks[i].kind, full.blocks[i].kind);
+                QCOMPARE(r.blocks[i].source, full.blocks[i].source);
+                QCOMPARE(r.blocks[i].start, full.blocks[i].start);
+                QCOMPARE(r.blocks[i].tokens.size(), full.blocks[i].tokens.size());
+            }
+            QCOMPARE(r.page.size(), full.page.size());
+            for (int i = 0; i < full.page.size(); ++i) {
+                QCOMPARE(r.page[i].start, full.page[i].start);
+                QCOMPARE(r.page[i].html, full.page[i].html);
+            }
+        };
+        check("# Título\n\nCafé\n\nFim", 0);
+        check("# Título\n\nCafé **🇧🇷** 👩‍💻 水\n\nFim", 1);
+        check("# Títulos\n\nCafé **🇧🇷** 👩‍💻 水\n\nFim", 1);
+        check("# Títulos\n\nCafé **🇧🇷** 👩‍💻 水\n\nFim!\n", 0);
+        check("A\nB\r\nC\n");
+        check("A\nB\nC\n", 0);
+        check("A\nBC\n", 0);
+        check("A\n\nB\n", 0);
+        check("A\n\nB", 0);
+        check("~~~\n\nTexto\n\n~~~");
+        check("~~~\n\nTextos\n\n~~~", 0);
+        check("- Item\n- Outro\n\n[link][id]\n\n[id]: /um");
+        check("- Item\n- Outro\n\n[link][id]\n\n[id]: /dois", 0);
+        check("- Itens\n- Outro\n\n[link][id]\n\n[id]: /dois", 0);
+        check("| A | B |\n|---|---|\n| c | d |");
+        check("| A | B |\n|---|---|\n| cc | d |", 0);
+        check("");
+        QRandomGenerator random(741);
+        const QStringList parts{"abc", "\n", "\r\n", "é", "́", "👨‍👦", "水", "\n\n", "**", "- ", "~~~", "/a.md"};
+        QStringList chunks;
+        for (int i = 0; i < 300 && !QTest::currentTestFailed(); ++i) {
+            if (!chunks.isEmpty() && random.bounded(3) == 0)
+                chunks.removeAt(random.bounded(int(chunks.size())));
+            else
+                chunks.insert(random.bounded(int(chunks.size()) + 1), parts.at(random.bounded(int(parts.size()))));
+            check(chunks.join(""));
+        }
+    }
+
+    void dependenciesInvalidateProseCache() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QFile child(dir.filePath("child.md"));
+        QVERIFY(child.open(QIODevice::WriteOnly));
+        child.write("Antigo");
+        child.close();
+        DocumentWorker worker;
+        const auto file = dir.filePath("main.md");
+        QFile owner(file);
+        QVERIFY(owner.open(QIODevice::WriteOnly));
+        owner.close();
+        const auto first = worker.analyze(1, "A\n\n/child.md", true, file);
+        QVERIFY(!first.dependencies.isEmpty());
+        QVERIFY(child.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        child.write("Novo texto");
+        child.close();
+        const auto next = worker.analyze(2, "Ab\n\n/child.md", true, file);
+        QVERIFY(!next.incremental);
+        QVERIFY(!next.page.isEmpty() && next.page.last().html.contains("Novo texto"));
+        worker.analyze(3, "Ab", false, file);
+        QVERIFY(!worker.analyze(4, "Abc", true, file).incremental);
+        QVERIFY(!worker.analyze(5, "Abcd", true, dir.filePath("other.md")).incremental);
+    }
+
+    void previewDuringContinuousTyping() {
+        DocumentSession session;
+        session.configurePreview(true, {});
+        QTRY_COMPARE(session.latest().revision, session.revision());
+        QSignalSpy published(&session, &DocumentSession::ready);
+        QString text;
+        for (int i = 0; i < 25; ++i) {
+            text += 'a';
+            session.submit(text);
+            QTest::qWait(20);
+        }
+        QVERIFY(!published.isEmpty());
+        QTRY_COMPARE(session.latest().revision, session.revision());
+        QCOMPARE(session.latest().blocks.first().source, text);
+        QVERIFY(session.latest().rendered);
+    }
+
     void newestWins() {
         DocumentSession session;
         QSignalSpy published(&session, &DocumentSession::ready);

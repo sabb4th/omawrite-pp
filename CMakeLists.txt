@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(omawrite-pp VERSION 0.1.1 LANGUAGES CXX)
+project(omawrite-pp VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -83,3 +83,7 @@ target_link_libraries(preview_tests PRIVATE omawrite_core Qt6::Test preview_asse
 add_test(NAME preview_tests COMMAND preview_tests)
 set_tests_properties(preview_tests PROPERTIES
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORMTHEME=;QT_QUICK_BACKEND=software;QSG_RENDER_LOOP=basic")
+
+# Opt-in measurements, outside the pass/fail test suite.
+add_executable(writing_bench EXCLUDE_FROM_ALL tests/writing_bench.cpp src/resources.qrc)
+target_link_libraries(writing_bench PRIVATE omawrite_core Qt6::Test preview_assets Qt6::WebEngineQuick)

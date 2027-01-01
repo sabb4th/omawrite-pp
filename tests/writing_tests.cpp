@@ -1,5 +1,8 @@
 #include <QClipboard>
 #include <QInputMethodEvent>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSaveFile>
 #include "backend.h"
 #include "focustracker.h"
 #include "typographylayout.h"
@@ -114,6 +117,99 @@ private slots:
         QCOMPARE(headerChanges.count(), 0);
         QCOMPARE(footerChanges.count(), 0);
         QCOMPARE(shifted, 0);
+    }
+
+    void panelsAnimateWithoutReflowingTheEditor() {
+        openWindow();
+        auto *library = item("libraryPanel");
+        auto *search = item("searchBar");
+        auto *field = item("searchField");
+        auto *viewport = item("editorScroll");
+        QVERIFY(library && search && field && viewport);
+        QVERIFY(window->property("interfaceAnimations").toBool());
+        const qreal fullWidth = viewport->width();
+        QSignalSpy fades(library, &QQuickItem::opacityChanged);
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        const qreal splitWidth = viewport->width();
+        QVERIFY(splitWidth < fullWidth);
+        QSignalSpy reflows(viewport, &QQuickItem::widthChanged);
+        QTRY_COMPARE(library->opacity(), 1.0);
+        QVERIFY(fades.size() > 1);
+        QCOMPARE(reflows.size(), 0);
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QVERIFY(!library->isEnabled());
+        QCOMPARE(viewport->width(), fullWidth);
+        QTRY_VERIFY(!library->isVisible());
+        QCOMPARE(reflows.size(), 1);
+
+        // A shortcut can dismiss and reopen a panel before its first frame.
+        QTest::keyClick(window, Qt::Key_H, Qt::ControlModifier);
+        QVERIFY(field->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(editor->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QTest::keyClick(window, 'a');
+        QCOMPARE(field->property("text").toString(), "a");
+        QTRY_COMPARE(search->opacity(), 1.0);
+        QVERIFY(!window->property("replaceOpen").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::keyClick(window, 'b');
+        QCOMPARE(backend->documentText(), "b");
+        QTRY_VERIFY(!search->isVisible());
+    }
+
+    void animationPreferencePersists() {
+        openWindow();
+        QTest::keyClick(window, Qt::Key_L, Qt::ControlModifier | Qt::ShiftModifier);
+        auto *modes = window->findChild<QObject *>("writingModes");
+        auto *toggle = item("animationsButton");
+        QVERIFY(modes && toggle);
+        QTRY_VERIFY(modes->property("opened").toBool());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          toggle->mapToScene(toggle->boundingRect().center()).toPoint());
+        QVERIFY(!window->property("interfaceAnimations").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(editor->hasActiveFocus());
+        engine.reset();
+        backend.reset();
+        openWindow();
+        QVERIFY(!window->property("interfaceAnimations").toBool());
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QCOMPARE(item("libraryPanel")->opacity(), 1.0);
+        QTest::keyClick(window, Qt::Key_E, Qt::ControlModifier);
+        QVERIFY(!item("libraryPanel")->isVisible());
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+        QCOMPARE(item("searchBar")->opacity(), 1.0);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(!item("searchBar")->isVisible());
+    }
+
+    void workerTracksEditorEdits() {
+        openWindow();
+        const auto &session = backend->session();
+        auto verify = [&] {
+            QTRY_COMPARE(session.latest().revision, session.revision());
+            QStringList lines;
+            for (const auto &block : session.latest().blocks)
+                lines.append(block.source);
+            QCOMPARE(lines.join('\n'), backend->documentText());
+        };
+        editor->setProperty("text", QStringLiteral("A🙂\u00a0café\u2028B\nFim"));
+        editor->setProperty("cursorPosition", 3);
+        QTest::keyClick(window, 'x');
+        verify();
+        QMetaObject::invokeMethod(editor, "select", Q_ARG(int, 1), Q_ARG(int, 4));
+        QGuiApplication::clipboard()->setText(QStringLiteral("maré\n👩‍💻\u00a0"));
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QVERIFY(backend->documentText().contains("maré\n"));
+        verify();
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        verify();
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier | Qt::ShiftModifier);
+        verify();
+        QMetaObject::invokeMethod(editor, "select", Q_ARG(int, 1), Q_ARG(int, 5));
+        QTest::keyClick(window, Qt::Key_B, Qt::ControlModifier);
+        verify();
     }
 
     void undoRestoresUtf16Selection() {
@@ -239,6 +335,67 @@ private slots:
         QTest::keyClick(window, Qt::Key_Y, Qt::ControlModifier);
         QVERIFY(backend->documentText().startsWith("| A    | B   |"));
         QVERIFY(backend->documentText().contains("abcd"));
+    }
+
+    void inlineImageChangesRefreshOnlyThePreview() {
+        openWindow();
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString owner = dir.filePath("note.md");
+        const QString path = dir.filePath("parts/maps/cais azul.png");
+        QVERIFY(QDir().mkpath(dir.filePath("parts")));
+        QFile part(dir.filePath("parts/note.md"));
+        QVERIFY(part.open(QIODevice::WriteOnly));
+        part.write("![Cais](maps/cais%20azul.png)");
+        part.close();
+        QString note;
+        for (int i = 1; i <= 100; ++i) {
+            note += QString("## Porto %1\n\n").arg(i);
+            note += QString("Linha %1. ").arg(i).repeated(i % 8 + 1);
+            note += "\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n```\ntexto\n```\n\n";
+            if (i == 50)
+                note += "/parts/note.md\n\n";
+        }
+        editor->setProperty("text", note);
+        const int at = note.indexOf("Porto 51");
+        editor->setProperty("cursorPosition", at);
+        backend->saveAs(QUrl::fromLocalFile(owner));
+        QSignalSpy conflicts(backend.get(), &Backend::externalChangeDetected);
+        backend->enablePreview(true);
+        const auto &session = backend->session();
+        QTRY_VERIFY(session.latest().rendered);
+        const int marker = note.indexOf("/parts/note.md");
+        const int index = backend->preview()->indexAt(marker);
+        const auto html = [&]() { return session.latest().page.value(index).html; };
+        QVERIFY(html().contains("missing"));
+        QVERIFY(session.latest().dependencies.contains(path));
+        QCOMPARE(backend->preview()->position(index), marker);
+        const auto writeImage = [&](int height) {
+            QImage image(48, height, QImage::Format_RGB32);
+            image.fill(Qt::blue);
+            QSaveFile file(path);
+            return file.open(QIODevice::WriteOnly) && image.save(&file, "PNG") && file.commit();
+        };
+        QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+        QVERIFY(writeImage(32));
+        QTRY_VERIFY(html().contains("data:image/png"));
+        const auto small = html();
+        const int previous = backend->preview()->revision();
+        QVERIFY(writeImage(240));
+        QTRY_VERIFY(html() != small && html().contains("data:image/png"));
+        const auto delta = QJsonDocument::fromJson(backend->preview()->packet(previous).toUtf8()).object();
+        QCOMPARE(delta["start"].toInt(), index);
+        QCOMPARE(delta["removed"].toInt(), 1);
+        QCOMPARE(delta["html"].toArray().size(), 1);
+        QVERIFY(QFile::remove(path));
+        QTRY_VERIFY(html().contains("missing"));
+        QVERIFY(writeImage(32));
+        QTRY_COMPARE(html(), small);
+        QCOMPARE(backend->preview()->position(index), marker);
+        QCOMPARE(backend->documentText(), note);
+        QCOMPARE(editor->property("cursorPosition").toInt(), at);
+        QVERIFY(!backend->modified());
+        QVERIFY(conflicts.isEmpty());
     }
 
     void cursorAndIncludedFileAreIndependent() {
